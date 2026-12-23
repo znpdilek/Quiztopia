@@ -55,7 +55,7 @@ export default function RegisterPage() {
                 </div>
                 <div className="leading-none">
                   <div className="font-display font-extrabold text-3xl tracking-wider neon-text">
-                    QUIZITOPIA
+                    QUIZTOPIA
                   </div>
                   <div className="text-[9px] opacity-70 tracking-[0.35em]">
                     PLAY • LEARN • LEVEL UP
@@ -107,7 +107,7 @@ export default function RegisterPage() {
             </div>
             <div className="leading-none">
               <div className="font-display font-extrabold text-3xl tracking-wider neon-text">
-                QUIZITOPIA
+                QUIZTOPIA
               </div>
               <div className="text-[9px] opacity-70 tracking-[0.35em]">
                 PLAY • LEARN • LEVEL UP

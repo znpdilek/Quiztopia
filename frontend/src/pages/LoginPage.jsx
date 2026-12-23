@@ -86,7 +86,7 @@ export default function LoginPage() {
         neon-text
       "
       >
-        QUIZITOPIA
+        QUIZTOPIA
       </div>
 
       <div

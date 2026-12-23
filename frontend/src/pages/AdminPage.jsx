@@ -1,17 +1,22 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useUser } from "../context/UserContext.jsx";
+import { supabase } from "../lib/supabase.js";
 import {
   Plus, Pencil, Trash2, Save, X, ChevronDown, ChevronUp, BookOpen, Brain
 } from "lucide-react";
 
 const ADMIN_EMAILS = ["zeynep.dilek.04@gmail.com"];
-const API = "http://localhost:8000/api/admin";
+const API = `${import.meta.env.VITE_API_URL || "http://localhost:8000/api"}/admin`;
 const CATEGORIES = ["PYTHON", "HTML", "C++", "CSHARP", "SQL", "JAVA", "BILGI", "PHP", "RUBY", "C", "CSS", "JAVASCRIPT", "GIT"];
 const DIFFICULTIES = ["Kolay", "Orta", "Zor"];
 
-function adminHeaders(email) {
-  return { "Content-Type": "application/json", "x-admin-email": email };
+async function adminHeaders() {
+  const { data: { session } } = await supabase.auth.getSession();
+  return {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${session?.access_token ?? ""}`,
+  };
 }
 
 // ── Shared components ─────────────────────────────────────────────────────────
@@ -182,7 +187,7 @@ function QuestionForm({ initial, onSave, onCancel }) {
 
 const PAGE_SIZE = 20;
 
-function QuestionsTab({ email }) {
+function QuestionsTab() {
   const [questions,   setQuestions]  = useState([]);
   const [loading,     setLoading]    = useState(true);
   const [backendDown, setBackendDown]= useState(false);
@@ -198,14 +203,14 @@ function QuestionsTab({ email }) {
     setLoading(true);
     setBackendDown(false);
     try {
-      const r = await fetch(`${API}/questions`, { headers: adminHeaders(email) });
+      const r = await fetch(`${API}/questions`, { headers: await adminHeaders() });
       if (!r.ok) throw new Error("HTTP " + r.status);
       const d = await r.json();
       setQuestions(d.questions || []);
     } catch {
       setBackendDown(true);
     } finally { setLoading(false); }
-  }, [email]);
+  }, []);
 
   useEffect(() => { load(); }, [load]);
 
@@ -218,14 +223,14 @@ function QuestionsTab({ email }) {
   const save = async (form, id) => {
     const url    = id ? `${API}/questions/${id}` : `${API}/questions`;
     const method = id ? "PUT" : "POST";
-    const r = await fetch(url, { method, headers: adminHeaders(email), body: JSON.stringify(form) });
+    const r = await fetch(url, { method, headers: await adminHeaders(), body: JSON.stringify(form) });
     if (!r.ok) { setErr("Kayıt başarısız."); return; }
     setEditingId(null);
     load();
   };
 
   const del = async (id) => {
-    await fetch(`${API}/questions/${id}`, { method: "DELETE", headers: adminHeaders(email) });
+    await fetch(`${API}/questions/${id}`, { method: "DELETE", headers: await adminHeaders() });
     setConfirmDel(null);
     load();
   };
@@ -472,7 +477,7 @@ function NoteForm({ initial, originalDersAdi, onSave, onCancel }) {
   );
 }
 
-function NotesTab({ email }) {
+function NotesTab() {
   const [notes, setNotes]         = useState([]);
   const [loading, setLoading]     = useState(true);
   const [editingDers, setEditing] = useState(null); // null | "new" | ders_adi string
@@ -483,12 +488,12 @@ function NotesTab({ email }) {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const r = await fetch(`${API}/notes`, { headers: adminHeaders(email) });
+      const r = await fetch(`${API}/notes`, { headers: await adminHeaders() });
       const d = await r.json();
       setNotes(d.notes || []);
     } catch { setErr("Notlar yüklenemedi."); }
     finally { setLoading(false); }
-  }, [email]);
+  }, []);
 
   useEffect(() => { load(); }, [load]);
 
@@ -496,14 +501,14 @@ function NotesTab({ email }) {
     const isNew = !originalDersAdi;
     const url   = isNew ? `${API}/notes` : `${API}/notes/${encodeURIComponent(originalDersAdi)}`;
     const method = isNew ? "POST" : "PUT";
-    const r = await fetch(url, { method, headers: adminHeaders(email), body: JSON.stringify(form) });
+    const r = await fetch(url, { method, headers: await adminHeaders(), body: JSON.stringify(form) });
     if (!r.ok) { const d = await r.json(); setErr(d.detail || "Kayıt başarısız."); return; }
     setEditing(null);
     load();
   };
 
   const del = async (ders_adi) => {
-    await fetch(`${API}/notes/${encodeURIComponent(ders_adi)}`, { method: "DELETE", headers: adminHeaders(email) });
+    await fetch(`${API}/notes/${encodeURIComponent(ders_adi)}`, { method: "DELETE", headers: await adminHeaders() });
     setConfirmDel(null);
     load();
   };
@@ -639,8 +644,8 @@ export default function AdminPage() {
       </div>
 
       {/* Content */}
-      {tab === "questions" && <QuestionsTab email={user.email} />}
-      {tab === "notes"     && <NotesTab     email={user.email} />}
+      {tab === "questions" && <QuestionsTab />}
+      {tab === "notes"     && <NotesTab />}
     </div>
   );
 }

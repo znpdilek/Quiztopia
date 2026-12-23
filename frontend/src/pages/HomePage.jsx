@@ -44,7 +44,7 @@ export default function HomePage() {
         <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-neon-cyan/20 bg-neon-cyan/5
                         text-neon-cyan text-xs font-mono tracking-widest mb-4">
           <span className="w-1.5 h-1.5 rounded-full bg-neon-cyan animate-pulse" />
-          YENİ NESIL EĞİTİM PLATFORMU
+          YENİ NESİL EĞİTİM PLATFORMU
         </div>
 <h1 className="font-display font-black text-5xl md:text-7xl tracking-tight">
           <span className="neon-text">Bilgini</span>

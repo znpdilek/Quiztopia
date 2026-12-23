@@ -84,7 +84,7 @@ export default function Navbar() {
       tracking-wider
       neon-text
     ">
-              QUIZITOPIA
+              QUIZTOPIA
             </div>
 
             <div className="

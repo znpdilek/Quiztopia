@@ -4,16 +4,20 @@ GET/POST/PUT/DELETE /api/admin/questions
 GET/POST/PUT/DELETE /api/admin/notes
 """
 
-from fastapi import APIRouter, HTTPException, Header
+from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel
 from typing import List, Optional
 import json, os
 
 from database import get_supabase
 
-router = APIRouter()
 
-ADMIN_EMAILS = ["zeynep.dilek.04@gmail.com"]
+# Virgülle ayrılmış liste; .env içindeki ADMIN_EMAILS ile değiştirilebilir.
+ADMIN_EMAILS = {
+    e.strip().lower()
+    for e in os.getenv("ADMIN_EMAILS", "zeynep.dilek.04@gmail.com").split(",")
+    if e.strip()
+}
 
 # ── Paths ─────────────────────────────────────────────────────────────────────
 _BASE       = os.path.dirname(os.path.dirname(__file__))
@@ -37,10 +41,22 @@ class NoteIn(BaseModel):
     icerikler: List[NoteContentIn]
 
 # ── Admin auth helper ─────────────────────────────────────────────────────────
-def check_admin(x_admin_email: Optional[str] = Header(None)):
-    if x_admin_email not in ADMIN_EMAILS:
+def check_admin(authorization: Optional[str] = Header(None)) -> str:
+    """Supabase oturum token'ını doğrular ve e-postanın admin olduğunu kontrol eder."""
+    scheme, _, token = (authorization or "").partition(" ")
+    if scheme.lower() != "bearer" or not token:
+        raise HTTPException(status_code=401, detail="Oturum gerekli")
+    try:
+        user = get_supabase().auth.get_user(token).user
+    except Exception:
+        raise HTTPException(status_code=401, detail="Oturum geçersiz")
+    email = (user.email or "").lower()
+    if email not in ADMIN_EMAILS:
         raise HTTPException(status_code=403, detail="Admin yetkisi gerekli")
-    return x_admin_email
+    return email
+
+# Bu dosyadaki tüm endpoint'ler admin kontrolünden geçer.
+router = APIRouter(dependencies=[Depends(check_admin)])
 
 # ── JSON helpers ──────────────────────────────────────────────────────────────
 def load_questions():
@@ -64,8 +80,7 @@ def save_notes(data):
 # ════════════════════════════════════════════════════════════════════════════
 
 @router.get("/questions")
-async def admin_list_questions(x_admin_email: str = Header(None)):
-    check_admin(x_admin_email)
+async def admin_list_questions():
     questions = load_questions()
     # ID yoksa ekle
     for i, q in enumerate(questions):
@@ -75,8 +90,7 @@ async def admin_list_questions(x_admin_email: str = Header(None)):
 
 
 @router.post("/questions")
-async def admin_create_question(q: QuestionIn, x_admin_email: str = Header(None)):
-    check_admin(x_admin_email)
+async def admin_create_question(q: QuestionIn):
     questions = load_questions()
     new_id = max((item.get("id", 0) for item in questions), default=0) + 1
     new_q = {
@@ -107,8 +121,7 @@ async def admin_create_question(q: QuestionIn, x_admin_email: str = Header(None)
 
 
 @router.put("/questions/{question_id}")
-async def admin_update_question(question_id: int, q: QuestionIn, x_admin_email: str = Header(None)):
-    check_admin(x_admin_email)
+async def admin_update_question(question_id: int, q: QuestionIn):
     questions = load_questions()
     for i, item in enumerate(questions):
         if item.get("id") == question_id:
@@ -137,8 +150,7 @@ async def admin_update_question(question_id: int, q: QuestionIn, x_admin_email: 
 
 
 @router.delete("/questions/{question_id}")
-async def admin_delete_question(question_id: int, x_admin_email: str = Header(None)):
-    check_admin(x_admin_email)
+async def admin_delete_question(question_id: int):
     questions = load_questions()
     new_list = [q for q in questions if q.get("id") != question_id]
     if len(new_list) == len(questions):
@@ -156,8 +168,7 @@ async def admin_delete_question(question_id: int, x_admin_email: str = Header(No
 # ════════════════════════════════════════════════════════════════════════════
 
 @router.get("/notes")
-async def admin_list_notes(x_admin_email: str = Header(None)):
-    check_admin(x_admin_email)
+async def admin_list_notes():
     try:
         db = get_supabase()
         result = db.table("ders_notlari").select("*").order("ders_adi").execute()
@@ -169,8 +180,7 @@ async def admin_list_notes(x_admin_email: str = Header(None)):
 
 
 @router.post("/notes")
-async def admin_create_note(note: NoteIn, x_admin_email: str = Header(None)):
-    check_admin(x_admin_email)
+async def admin_create_note(note: NoteIn):
     icerikler = [{"baslik": c.baslik, "metin": c.metin} for c in note.icerikler]
     try:
         db = get_supabase()
@@ -190,8 +200,7 @@ async def admin_create_note(note: NoteIn, x_admin_email: str = Header(None)):
 
 
 @router.put("/notes/{ders_adi}")
-async def admin_update_note(ders_adi: str, note: NoteIn, x_admin_email: str = Header(None)):
-    check_admin(x_admin_email)
+async def admin_update_note(ders_adi: str, note: NoteIn):
     icerikler = [{"baslik": c.baslik, "metin": c.metin} for c in note.icerikler]
     try:
         db = get_supabase()
@@ -208,8 +217,7 @@ async def admin_update_note(ders_adi: str, note: NoteIn, x_admin_email: str = He
 
 
 @router.delete("/notes/{ders_adi}")
-async def admin_delete_note(ders_adi: str, x_admin_email: str = Header(None)):
-    check_admin(x_admin_email)
+async def admin_delete_note(ders_adi: str):
     try:
         db = get_supabase()
         db.table("ders_notlari").delete().eq("ders_adi", ders_adi).execute()

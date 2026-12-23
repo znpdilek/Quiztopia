@@ -2,6 +2,7 @@
 .env
 .env.*
 *.env
+!.env.example
 
 # Python Sanal Ortamları (Çok yer kaplar, GitHub'a yüklenmez)
 venv/

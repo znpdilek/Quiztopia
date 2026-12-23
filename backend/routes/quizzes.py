@@ -18,7 +18,7 @@ from gamification_engine import calculate_xp, get_level, check_badges, BADGES
 router = APIRouter()
 
 # ── Local JSON fallback (tablolar boşken) ────────────────────────────────────
-_DATA_PATH = os.path.join(os.path.dirname(__file__), "yeni_veritabani.json")
+_DATA_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "yeni_veritabani.json")
 with open(_DATA_PATH, encoding="utf-8") as f:
     LOCAL_QUESTIONS = json.load(f)
 

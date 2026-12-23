@@ -1,6 +1,27 @@
 # Quiztopia 🚀
 
-Modern, oyunlaştırılmış quiz platformu. FastAPI + Supabase backend, React + Tailwind frontend.
+Yazılım derslerine çalışmak için oyunlaştırılmış quiz platformu. 300 soru, 7 ders notu; XP, rozet ve liderlik tablosu.
+
+![Quiztopia ana sayfa](docs/ekran.png)
+
+| Katman | Teknoloji |
+|---|---|
+| Backend | FastAPI, Pydantic, Supabase (PostgreSQL + Auth + RLS) |
+| Frontend | React 18, Vite, Tailwind CSS, Recharts, Framer Motion |
+
+---
+
+## Özellikler
+
+- **Zen Modu** — dikkat dağıtıcısız tam ekran quiz, klavye kısayolları (A/B/C/D, 1/2/3/4, Enter)
+- **Dinamik Kod Vurgulama** — C++, Java, Python, SQL, HTML sorularında otomatik syntax highlight
+- **Dairesel Zamanlayıcı** — 60 saniyelik geri sayım, renk geçişli
+- **XP & Rozetler** — anlık toast bildirimleri, 10 farklı rozet
+- **Konu Analizi** — radar ve çubuk grafik, zayıf konu tespiti
+- **Liderlik Tablosu** — haftalık / aylık / tüm zamanlar
+- **Ders Notları** — 7 ders, arama destekli akordeon
+- **Offline-first** — Supabase'e ulaşamazsa local JSON ile çalışır
+- **Admin paneli** — soru ve ders notu ekleme, düzenleme, silme (yalnızca yetkili hesap)
 
 ---
 
@@ -15,11 +36,15 @@ quiztopia/
 │   ├── gamification_engine.py   # XP + rozet mantığı
 │   ├── import_data.py           # JSON → Supabase aktarım
 │   ├── supabase_schema.sql      # Tablo tanımları
+│   ├── rls_fix.sql              # RLS politikaları
+│   ├── leaderboard_rpc.sql      # Liderlik tablosu fonksiyonu
+│   ├── ders_notlari_migration.sql
 │   ├── routes/
 │   │   ├── quizzes.py           # Quiz endpoint'leri
 │   │   ├── users.py             # Kullanıcı endpoint'leri
 │   │   ├── gamification.py      # Liderlik + rozetler
-│   │   └── notes.py             # Ders notları
+│   │   ├── notes.py             # Ders notları
+│   │   └── admin.py             # Soru + not yönetimi (admin)
 │   ├── yeni_veritabani.json     # 300 quiz sorusu
 │   └── ders_notlari.json        # 7 ders notu
 │
@@ -38,12 +63,17 @@ quiztopia/
     │   │   ├── QuizPage.jsx      # Quiz oturumu yönetimi
     │   │   ├── DashboardPage.jsx # Analitik + grafikler
     │   │   ├── NotesPage.jsx     # Ders notları okuyucu
-    │   │   └── LeaderboardPage.jsx
+    │   │   ├── LeaderboardPage.jsx
+    │   │   ├── AdminPage.jsx     # Soru + not yönetimi
+    │   │   ├── LoginPage.jsx
+    │   │   └── RegisterPage.jsx
     │   ├── hooks/
     │   │   ├── useQuiz.js        # Quiz state makinesi
     │   │   └── useTimer.js       # Geri sayım hook'u
     │   ├── context/
     │   │   └── UserContext.jsx   # Global kullanıcı + toast state
+    │   ├── lib/
+    │   │   └── supabase.js       # Supabase istemcisi
     │   └── utils/
     │       └── api.js            # Backend iletişimi + local fallback
     └── ...
@@ -56,7 +86,7 @@ quiztopia/
 ### 1. Supabase
 
 1. [supabase.com](https://supabase.com) → yeni proje oluştur
-2. SQL Editor'a `backend/supabase_schema.sql` içeriğini yapıştır → çalıştır
+2. SQL Editor'da `backend/` içindeki dosyaları sırayla çalıştır: `supabase_schema.sql`, `rls_fix.sql`, `leaderboard_rpc.sql`, `ders_notlari_migration.sql`
 3. Project Settings → API → URL ve service_role key'i kopyala
 
 ### 2. Backend
@@ -83,6 +113,7 @@ uvicorn main:app --reload
 ```bash
 cd frontend
 npm install
+cp .env.example .env   # Supabase URL ve anon key
 npm run dev
 # → http://localhost:3000
 ```
@@ -98,7 +129,7 @@ uvicorn main:app --host 0.0.0.0 --port $PORT
 ```bash
 npm run build
 # dist/ klasörünü deploy et
-# VITE_API_URL=https://api.quiztopia.app ortam değişkenini ekle
+# VITE_API_URL=https://<backend-adresi>/api ortam değişkenini ekle
 ```
 
 ---
@@ -109,11 +140,14 @@ npm run build
 |--------|----------------------------------|---------------------------------|
 | GET    | `/api/quizzes/`                  | Sorular (filtre: kategori, zorluk) |
 | GET    | `/api/quizzes/categories`        | Kategori listesi                |
+| GET    | `/api/quizzes/{id}`              | Tek soru                        |
+| GET    | `/api/quizzes/history/{user_id}` | Kullanıcının geçmişi            |
 | POST   | `/api/quizzes/submit`            | Cevap gönder → XP + rozet       |
 | GET    | `/api/users/{id}/stats`          | Kullanıcı istatistikleri        |
 | GET    | `/api/gamification/leaderboard`  | Liderlik tablosu                |
 | GET    | `/api/notes/`                    | Ders listesi                    |
 | GET    | `/api/notes/{ders_adi}`          | Ders içeriği                    |
+| CRUD   | `/api/admin/questions`, `/api/admin/notes` | Yönetim (admin oturumu gerekir) |
 
 ---
 
@@ -128,16 +162,3 @@ npm run build
 | 5'li seri bonusu | +15  |
 
 **Seviyeler:** Çaylak → Acemi → Orta Seviye → Uzman → Usta → Efsane
-
----
-
-## Özellikler
-
-- **Zen Modu** — dikkat dağıtıcısız tam ekran quiz, klavye kısayolları (A/B/C/D, 1/2/3/4, Enter)
-- **Dinamik Kod Vurgulama** — C++, Java, Python, SQL, HTML sorularında otomatik syntax highlight
-- **Dairesel Zamanlayıcı** — 60 saniyelik geri sayım, renk geçişli
-- **XP & Rozetler** — anlık toast bildirimleri, 10 farklı rozet
-- **Konu Analizi** — radar ve çubuk grafik, zayıf konu tespiti
-- **Liderlik Tablosu** — haftalık / aylık / tüm zamanlar
-- **Ders Notları** — 7 ders, arama destekli akordeon
-- **Offline-first** — Supabase'e ulaşamazsa local JSON ile çalışır
